@@ -360,10 +360,17 @@ export function BankDetailPanel({
     )
   }
 
+  // `bank` is the key everything is filed under (the account name when there is
+  // one); on screen the bank's name leads, with the account name under it.
+  const bankName = accounts[0]?.bank_name ?? bank
+  const accountName = accounts[0]?.account_name ?? null
+
   if (selectedYear) {
     return (
       <BankYearDetailPanel
         bank={bank}
+        bankName={bankName}
+        accountName={accountName}
         year={selectedYear}
         onBack={() => setSelectedYear(null)}
       />
@@ -385,7 +392,6 @@ export function BankDetailPanel({
   // first account, same account the old inline Edit form on the list used.
   const primaryAccount = accounts[0] ?? null
   const isClosed = accounts.length > 0 && accounts.every((a) => a.is_active === false)
-  const accountLabel = accounts.length === 1 && accounts[0].account_name ? `${accounts[0].bank_name} account` : null
 
   return (
     <div>
@@ -394,16 +400,19 @@ export function BankDetailPanel({
       </button>
 
       <div className="flex items-start justify-between gap-3 mb-1">
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-ink min-w-0 break-words">{bank}</h1>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-ink min-w-0 break-words">{bankName}</h1>
         {isAdmin && primaryAccount && (
           <AdminMenuButton onClick={() => setAdminSheet("actions")} label="Bank admin actions" />
         )}
       </div>
-      <p className="text-[13px] text-ink-soft mb-6">
-        {isClosed
-          ? "Closed. Kept for history, and hidden from new transactions and Scan to Pay."
-          : accountLabel ?? "Current balance and interest history for this account."}
-      </p>
+      <div className="text-[13px] text-ink-soft mb-6">
+        {accountName && <p>{accountName}</p>}
+        {isClosed ? (
+          <p>Closed. Kept for history, and hidden from new transactions and Scan to Pay.</p>
+        ) : (
+          !accountName && <p>Current balance and interest history for this account.</p>
+        )}
+      </div>
 
       <div className="card px-5 pt-4 pb-3.5">
         <p className="text-[11px] uppercase tracking-wide text-ink-soft font-mono mb-1.5">Current Balance</p>
