@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import type { BankDelta, TxnImpact } from "@/lib/bankImpact"
-import { bankKeyLabel } from "@/lib/banks"
+import { bankKeyLabel, toCentavos } from "@/lib/banks"
 import { supabase } from "@/lib/supabase"
 
 const fmt = (n: number) =>
@@ -54,7 +54,7 @@ export function BankImpactPreview({
   if (banks.length === 0 && unaffected === 0) return null
 
   const rows = banks.map(({ bank, delta }) => {
-    const after = Number(((balances?.[bank] ?? 0) + delta).toFixed(2))
+    const after = toCentavos((balances?.[bank] ?? 0) + delta)
     return { bank, delta, after, goesNegative: balances !== null && after < 0 }
   })
   const negativeBanks = rows.filter((r) => r.goesNegative).map((r) => label(r.bank))

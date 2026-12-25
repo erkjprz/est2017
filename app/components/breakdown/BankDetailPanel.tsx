@@ -8,7 +8,7 @@
 // re-triggers this panel's own data fetch or loading skeleton, so there's
 // nothing for the remembered scroll position to race against.
 
-import { bankKey } from "@/lib/banks"
+import { bankKey, toCentavos } from "@/lib/banks"
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabase"
@@ -235,7 +235,7 @@ export function BankDetailPanel({
       return
     }
 
-    const nextBalance = Number(balanceResult.data?.balance ?? 0)
+    const nextBalance = toCentavos(balanceResult.data?.balance ?? 0)
     setBalance(nextBalance)
 
     let nextActivity = activity
@@ -266,7 +266,7 @@ export function BankDetailPanel({
           label: d ? TXN_TYPE_LABELS[d.classification] ?? d.classification : r.description ?? "Transaction",
           who: d?.members?.name ?? null,
           amount: Number(r.cash_effect),
-          balanceAfter: Number(running.toFixed(2))
+          balanceAfter: toCentavos(running)
         }
         running -= Number(r.cash_effect)
         return row
