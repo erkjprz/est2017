@@ -206,7 +206,7 @@ export function StepTrack({ step, labels }: { step: 1 | 2; labels: [string, stri
 
 // A single read-only line in the Review step's summary -- what the member
 // or admin is about to submit, restated plainly before they commit to it.
-export function ReviewRow({ label, value }: { label: string; value: string }) {
+export function ReviewRow({ label, value, sub }: { label: string; value: string; sub?: string | null }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-2.5 border-b border-hairline last:border-b-0">
       {/* Labels are short -- keep them on one line and let a long value
@@ -214,6 +214,7 @@ export function ReviewRow({ label, value }: { label: string; value: string }) {
       <span className="shrink-0 whitespace-nowrap text-sm text-ink-soft">{label}</span>
       <span className="text-sm font-semibold font-mono [font-variant-numeric:tabular-nums] text-ink text-right">
         {value}
+        {sub && <span className="block text-[11px] font-normal font-sans text-ink-soft">{sub}</span>}
       </span>
     </div>
   )
