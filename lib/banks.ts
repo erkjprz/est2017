@@ -1,3 +1,11 @@
+// The name an account's money, interest and distributions are filed under --
+// the account name when it has one, so two accounts at the same bank (an old
+// "Maya" and a new "Maya - Juan") stay separate. Must match the fallback in
+// the v_cash_ledger view.
+export function bankKey(account: { bank_name: string; account_name?: string | null }): string {
+  return account.account_name || account.bank_name
+}
+
 // A closed bank account (handed over to another admin, say) stays in history
 // but can't be picked for anything new. keepId keeps the one a record already
 // points at in its own dropdown, so editing old rows doesn't blank it.

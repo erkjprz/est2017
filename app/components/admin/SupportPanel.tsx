@@ -15,7 +15,7 @@
 // just create a new inconsistency -- they show up in search but can't be
 // opened for editing.
 
-import { selectableBanks } from "@/lib/banks"
+import { bankKey, selectableBanks } from "@/lib/banks"
 import { useEffect, useMemo, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { receiptPaths, removeReceipts, uploadReceipts } from "@/lib/receiptUrl"
@@ -88,10 +88,11 @@ function stripSignedAmountFormatting(raw: string): string {
 function matchLegacyBankText(banks: BankAccount[], legacyText: string | null): BankAccount | null {
   if (!legacyText) return null
   const needle = legacyText.trim().toLowerCase()
+  // The name an account is filed under wins over a shared bank name.
   return (
-    banks.find(
-      (b) => b.bank_name.toLowerCase() === needle || (b.account_name ?? "").toLowerCase() === needle
-    ) ?? null
+    banks.find((b) => bankKey(b).toLowerCase() === needle) ??
+    banks.find((b) => b.bank_name.toLowerCase() === needle) ??
+    null
   )
 }
 

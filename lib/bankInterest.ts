@@ -1,3 +1,4 @@
+import { bankKey } from "@/lib/banks"
 import { supabase } from "@/lib/supabase"
 import { computeCurrentValueByMember, splitProportionally } from "@/lib/currentValue"
 
@@ -79,7 +80,7 @@ export async function getPendingBankInterestGroups(): Promise<PendingBankInteres
     .select(
       `
       transaction_id, amount, txn_date, created_at, bank, bank_account_id, classification,
-      bank_accounts!transactions_bank_account_id_fkey ( bank_name )
+      bank_accounts!transactions_bank_account_id_fkey ( bank_name, account_name )
     `
     )
     .in("classification", ["Bank Interest", "Tax"])
@@ -99,7 +100,7 @@ export async function getPendingBankInterestGroups(): Promise<PendingBankInteres
   const raw = new Map<string, RawGroup>()
 
   for (const t of pendingTxns ?? []) {
-    const bank = t.bank || (t as any).bank_accounts?.bank_name || "Unknown"
+    const bank = t.bank || ((t as any).bank_accounts && bankKey((t as any).bank_accounts)) || "Unknown"
     const year = effectiveDate(t).getFullYear()
     const key = `${year}-${bank}`
 
