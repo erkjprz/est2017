@@ -28,3 +28,17 @@ export function bankOptionLabel(
   const shared = listed.filter((b) => b.bank_name === bank.bank_name).length > 1
   return shared && name ? `${bank.bank_name} · ${name}` : bank.bank_name
 }
+
+// The same label for a ledger key (bankKey), for places that only have the
+// key: the bank's name, plus whose account it is when more than one is open
+// there or listed alongside it. A key matching no account stays as it is.
+export function bankKeyLabel(
+  key: string,
+  accounts: { bank_name: string; account_name?: string | null; holder_name?: string | null; is_active?: boolean }[],
+  alongside: string[] = []
+): string {
+  const account = accounts.find((a) => bankKey(a) === key)
+  if (!account) return key
+  const listed = accounts.filter((a) => a.is_active !== false || alongside.includes(bankKey(a)))
+  return bankOptionLabel(account, listed)
+}
