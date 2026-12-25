@@ -1,6 +1,6 @@
 "use client"
 
-import { selectableBanks } from "@/lib/banks"
+import { bankOptionLabel, selectableBanks } from "@/lib/banks"
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabase"
@@ -310,7 +310,7 @@ export default function AdminPage() {
         .neq("role", "borrower")
         .order("created_at", { ascending: false }),
       supabase.rpc("list_unclaimed_members"),
-      supabase.from("bank_accounts").select("id, bank_name, account_name, is_active").order("bank_name"),
+      supabase.from("bank_accounts").select("id, bank_name, account_name, holder_name, is_active").order("bank_name"),
       supabase
         .from("transactions")
         .select(
@@ -1936,7 +1936,7 @@ export default function AdminPage() {
                       <option value="">Select a bank</option>
                       {selectableBanks(banks).map((bank) => (
                         <option key={bank.id} value={bank.id}>
-                          {bank.account_name || bank.bank_name}
+                          {bankOptionLabel(bank, selectableBanks(banks))}
                         </option>
                       ))}
                     </select>
@@ -1955,7 +1955,7 @@ export default function AdminPage() {
                       <option value="">Select a bank</option>
                       {selectableBanks(banks).map((bank) => (
                         <option key={bank.id} value={bank.id}>
-                          {bank.account_name || bank.bank_name}
+                          {bankOptionLabel(bank, selectableBanks(banks))}
                         </option>
                       ))}
                     </select>

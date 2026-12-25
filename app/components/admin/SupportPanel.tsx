@@ -15,7 +15,7 @@
 // just create a new inconsistency -- they show up in search but can't be
 // opened for editing.
 
-import { bankKey, selectableBanks } from "@/lib/banks"
+import { bankOptionLabel, bankKey, selectableBanks } from "@/lib/banks"
 import { useEffect, useMemo, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { receiptPaths, removeReceipts, uploadReceipts } from "@/lib/receiptUrl"
@@ -103,7 +103,7 @@ const statusColor: Record<string, string> = {
   cancelled: "text-ink-soft"
 }
 
-type BankAccount = { id: string; bank_name: string; account_name: string | null; is_active?: boolean }
+type BankAccount = { id: string; bank_name: string; account_name: string | null; holder_name?: string | null; is_active?: boolean }
 
 export function SupportPanel() {
   const [loading, setLoading] = useState(true)
@@ -141,7 +141,7 @@ export function SupportPanel() {
         .order("txn_date", { ascending: false, nullsFirst: false })
         .order("created_at", { ascending: false })
         .range(0, 4999),
-      supabase.from("bank_accounts").select("id, bank_name, account_name, is_active").order("bank_name")
+      supabase.from("bank_accounts").select("id, bank_name, account_name, holder_name, is_active").order("bank_name")
     ])
 
     if (txnsResult.error) {
@@ -603,7 +603,7 @@ function SupportEditForm({
               <option value="">No bank linked</option>
               {selectableBanks(banks, t.bank_account_id ?? legacyBankMatch?.id).map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.account_name || b.bank_name}
+                  {bankOptionLabel(b, selectableBanks(banks, t.bank_account_id ?? legacyBankMatch?.id))}
                 </option>
               ))}
             </select>

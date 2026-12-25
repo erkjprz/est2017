@@ -1,6 +1,6 @@
 "use client"
 
-import { isClosedBank, selectableBanks } from "@/lib/banks"
+import { bankOptionLabel, isClosedBank, selectableBanks } from "@/lib/banks"
 import { useEffect, useRef, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/app/auth-context"
@@ -965,7 +965,7 @@ export function NewTransactionSheet({ onClose, onSaved }: { onClose: () => void;
         <option value="">To which bank</option>
         {selectableBanks(banks).map((bank) => (
           <option key={bank.id} value={bank.id}>
-            {bank.account_name || bank.bank_name}
+            {bankOptionLabel(bank, selectableBanks(banks))}
           </option>
         ))}
       </select>
@@ -1090,7 +1090,7 @@ export function NewTransactionSheet({ onClose, onSaved }: { onClose: () => void;
                           <option value="">{isBankTransfer ? "From which bank" : "Select a bank"}</option>
                           {selectableBanks(banks).map((bank) => (
                             <option key={bank.id} value={bank.id}>
-                              {bank.account_name || bank.bank_name}
+                              {bankOptionLabel(bank, selectableBanks(banks))}
                             </option>
                           ))}
                         </select>

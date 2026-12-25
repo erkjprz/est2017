@@ -251,7 +251,7 @@ export function LoanDetailPanel({
         .eq("loan_id", loanId)
         .neq("status", "rejected")
         .neq("status", "cancelled"),
-      supabase.from("bank_accounts").select("id, bank_name, account_name, is_active").order("bank_name")
+      supabase.from("bank_accounts").select("id, bank_name, account_name, holder_name, is_active").order("bank_name")
     ])
 
     const nextBanks = (bankList as BankOption[]) ?? []

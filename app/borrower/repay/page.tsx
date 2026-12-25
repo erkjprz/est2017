@@ -1,6 +1,6 @@
 "use client"
 
-import { isClosedBank, selectableBanks } from "@/lib/banks"
+import { bankOptionLabel, isClosedBank, selectableBanks } from "@/lib/banks"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabase"
@@ -84,7 +84,7 @@ export default function BorrowerRepayPage() {
 
     async function load() {
       const [{ data: bankList }, { data: borrowerRow }, { data: prefs }] = await Promise.all([
-        supabase.from("bank_accounts").select("id, bank_name, account_name, is_active").order("bank_name"),
+        supabase.from("bank_accounts").select("id, bank_name, account_name, holder_name, is_active").order("bank_name"),
         supabase.from("borrowers").select("borrower_id").eq("member_id", member!.member_id).maybeSingle(),
         supabase
           .from("members")
@@ -353,7 +353,7 @@ export default function BorrowerRepayPage() {
                           <option value="">Which bank did you send it to?</option>
                           {selectableBanks(banks).map((bank) => (
                             <option key={bank.id} value={bank.id}>
-                              {bank.account_name || bank.bank_name}
+                              {bankOptionLabel(bank, selectableBanks(banks))}
                             </option>
                           ))}
                         </select>
@@ -420,7 +420,7 @@ export default function BorrowerRepayPage() {
                           {bankId
                             ? ` to ${(() => {
                                 const b = banks.find((x) => x.id === bankId)
-                                return b ? b.account_name || b.bank_name : "this bank"
+                                return b ? bankOptionLabel(b, selectableBanks(banks)) : "this bank"
                               })()}`
                             : ""}
                           . You can change this in Preferences.

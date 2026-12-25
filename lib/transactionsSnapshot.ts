@@ -38,6 +38,17 @@ export function bankAccountLabel(account: any): string | null {
 }
 
 function transferDirectionLabel(transaction: any, allTransactions: any[]): string | null {
+  // Between two people's accounts at the same bank, the names are what tell
+  // them apart: "Maya: Ana → Ben". First names only, so it fits the card.
+  const from = transaction.from_bank_account
+  const to = transaction.to_bank_account
+  if (from && to && from.bank_name === to.bank_name) {
+    const fromName = from.account_name || from.holder_name
+    const toName = to.account_name || to.holder_name
+    const first = (name: string) => name.split(" ")[0]
+    if (fromName && toName) return `${from.bank_name}: ${first(fromName)} → ${first(toName)}`
+  }
+
   const fromAccount = bankAccountLabel(transaction.from_bank_account)
   const toAccount = bankAccountLabel(transaction.to_bank_account)
   if (fromAccount && toAccount) {
