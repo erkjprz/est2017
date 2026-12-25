@@ -1,6 +1,6 @@
 "use client"
 
-import { selectableBanks } from "@/lib/banks"
+import { bankOptionLabel, selectableBanks } from "@/lib/banks"
 import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/app/auth-context"
@@ -219,7 +219,7 @@ export function EditTransactionSheet({ transactionId, onClose }: { transactionId
           const [bankRes, investmentRes] = await Promise.all([
             cachedForm
               ? Promise.resolve({ data: cachedForm.banks })
-              : supabase.from("bank_accounts").select("id, bank_name, account_name, is_active").order("bank_name"),
+              : supabase.from("bank_accounts").select("id, bank_name, account_name, holder_name, is_active").order("bank_name"),
             needsFreshInvestments
               ? supabase.from("investments").select("investment_id, name, affects_cash, status").order("name")
               : Promise.resolve({ data: cachedForm?.investmentsList ?? [] })
@@ -233,7 +233,7 @@ export function EditTransactionSheet({ transactionId, onClose }: { transactionId
         // depend on each other, so run them together instead of one after
         // another.
         const [bankRes, investmentRes, txnRes] = await Promise.all([
-          supabase.from("bank_accounts").select("id, bank_name, account_name, is_active").order("bank_name"),
+          supabase.from("bank_accounts").select("id, bank_name, account_name, holder_name, is_active").order("bank_name"),
           // Includes closed investments too -- an existing transaction
           // already linked to one (fixing an old amount/receipt) shouldn't
           // have its investment silently disappear from the picker. The
@@ -953,7 +953,7 @@ export function EditTransactionSheet({ transactionId, onClose }: { transactionId
                       <option value="">{isBankTransfer ? "From which bank" : "Select a bank"}</option>
                       {selectableBanks(banks, bankId).map((bank) => (
                         <option key={bank.id} value={bank.id}>
-                          {bank.account_name || bank.bank_name}
+                          {bankOptionLabel(bank, selectableBanks(banks, bankId))}
                         </option>
                       ))}
                     </select>
@@ -966,7 +966,7 @@ export function EditTransactionSheet({ transactionId, onClose }: { transactionId
                       <option value="">To which bank</option>
                       {selectableBanks(banks, toBankId).map((bank) => (
                         <option key={bank.id} value={bank.id}>
-                          {bank.account_name || bank.bank_name}
+                          {bankOptionLabel(bank, selectableBanks(banks, toBankId))}
                         </option>
                       ))}
                     </select>

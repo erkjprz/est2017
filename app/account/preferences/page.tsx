@@ -1,6 +1,6 @@
 "use client"
 
-import { isClosedBank, selectableBanks } from "@/lib/banks"
+import { bankOptionLabel, isClosedBank, selectableBanks } from "@/lib/banks"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import Navbar from "@/app/components/Navbar"
@@ -35,7 +35,7 @@ function AmountField({
   onChange: (v: string) => void
   bankId: string
   onBankChange: (v: string) => void
-  banks: { id: string; bank_name: string; account_name: string | null; is_active?: boolean }[]
+  banks: { id: string; bank_name: string; account_name: string | null; holder_name?: string | null; is_active?: boolean }[]
   onSave: () => void
   saving: boolean
   message: string
@@ -76,7 +76,7 @@ function AmountField({
               <option value="">Not set</option>
               {selectableBanks(banks).map((bank) => (
                 <option key={bank.id} value={bank.id}>
-                  {bank.account_name || bank.bank_name}
+                  {bankOptionLabel(bank, selectableBanks(banks))}
                 </option>
               ))}
             </select>
@@ -108,7 +108,7 @@ function AmountField({
 }
 
 type PreferencesSnapshot = {
-  banks: { id: string; bank_name: string; account_name: string | null; is_active?: boolean }[]
+  banks: { id: string; bank_name: string; account_name: string | null; holder_name?: string | null; is_active?: boolean }[]
   contributionAmount: string
   contributionBankId: string
   loanPaymentAmount: string
@@ -123,7 +123,7 @@ export default function PreferencesPage() {
   const cached = cacheKey ? readCache<PreferencesSnapshot>(cacheKey) : undefined
 
   const [dataLoading, setDataLoading] = useState(!cached)
-  const [banks, setBanks] = useState<{ id: string; bank_name: string; account_name: string | null; is_active?: boolean }[]>(cached?.banks ?? [])
+  const [banks, setBanks] = useState<{ id: string; bank_name: string; account_name: string | null; holder_name?: string | null; is_active?: boolean }[]>(cached?.banks ?? [])
   const [contributionAmount, setContributionAmount] = useState(cached?.contributionAmount ?? "")
   const [contributionBankId, setContributionBankId] = useState(cached?.contributionBankId ?? "")
   const [loanPaymentAmount, setLoanPaymentAmount] = useState(cached?.loanPaymentAmount ?? "")
@@ -166,7 +166,7 @@ export default function PreferencesPage() {
           )
           .eq("member_id", member!.member_id)
           .single(),
-        supabase.from("bank_accounts").select("id, bank_name, account_name, is_active").order("bank_name")
+        supabase.from("bank_accounts").select("id, bank_name, account_name, holder_name, is_active").order("bank_name")
       ])
 
       const nextBanks = bankList ?? []

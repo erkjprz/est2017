@@ -17,3 +17,14 @@ export function selectableBanks<T extends { id: string; is_active?: boolean }>(b
 export function isClosedBank(banks: { id: string; is_active?: boolean }[], id: string | null | undefined): boolean {
   return banks.some((b) => b.id === id && b.is_active === false)
 }
+
+// What a bank dropdown shows: just the bank's name, with whose account it is
+// added only when the same list has another account at that bank.
+export function bankOptionLabel(
+  bank: { bank_name: string; account_name?: string | null; holder_name?: string | null },
+  listed: { bank_name: string }[]
+): string {
+  const name = bank.account_name || bank.holder_name
+  const shared = listed.filter((b) => b.bank_name === bank.bank_name).length > 1
+  return shared && name ? `${bank.bank_name} · ${name}` : bank.bank_name
+}

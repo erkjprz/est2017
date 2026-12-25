@@ -56,7 +56,7 @@ export async function loadTransactionFormData(
 ): Promise<{ data: TransactionFormData | null; error: string | null }> {
   const { data: bankList, error: bankError } = await supabase
     .from("bank_accounts")
-    .select("id, bank_name, account_name, is_active")
+    .select("id, bank_name, account_name, holder_name, is_active")
     .order("bank_name")
 
   if (bankError) return { data: null, error: bankError.message }
