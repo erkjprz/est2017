@@ -1,6 +1,9 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import type { BankDelta, TxnImpact } from "@/lib/bankImpact"
+import { bankKeyLabel } from "@/lib/banks"
+import { supabase } from "@/lib/supabase"
 
 const fmt = (n: number) =>
   Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -37,13 +40,24 @@ export function BankImpactPreview({
   title?: string
   className?: string
 }) {
+  // The rows arrive keyed as the ledger files them; this is what to call them.
+  const [accounts, setAccounts] = useState<Parameters<typeof bankKeyLabel>[1]>([])
+  useEffect(() => {
+    supabase
+      .from("bank_accounts")
+      .select("bank_name, account_name, holder_name, is_active")
+      .then(({ data }) => setAccounts(data ?? []))
+  }, [])
+  const keys = banks.map((b) => b.bank)
+  const label = (key: string) => bankKeyLabel(key, accounts, keys)
+
   if (banks.length === 0 && unaffected === 0) return null
 
   const rows = banks.map(({ bank, delta }) => {
     const after = Number(((balances?.[bank] ?? 0) + delta).toFixed(2))
     return { bank, delta, after, goesNegative: balances !== null && after < 0 }
   })
-  const negativeBanks = rows.filter((r) => r.goesNegative).map((r) => r.bank)
+  const negativeBanks = rows.filter((r) => r.goesNegative).map((r) => label(r.bank))
 
   const table = (
     <>
@@ -60,7 +74,7 @@ export function BankImpactPreview({
           )}
           {rows.map(({ bank, delta, after, goesNegative }) => (
             <div key={bank} className="contents">
-              <span className="text-[13px] text-ink truncate">{bank}</span>
+              <span className="text-[13px] text-ink truncate">{label(bank)}</span>
               <span
                 className={`text-[12px] font-mono [font-variant-numeric:tabular-nums] text-right whitespace-nowrap ${
                   delta < 0 ? "text-rust" : "text-sage"

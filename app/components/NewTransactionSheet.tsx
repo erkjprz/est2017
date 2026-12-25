@@ -1,6 +1,6 @@
 "use client"
 
-import { bankOptionLabel, isClosedBank, selectableBanks } from "@/lib/banks"
+import { bankKeyLabel, bankOptionLabel, isClosedBank, selectableBanks } from "@/lib/banks"
 import { useEffect, useRef, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/app/auth-context"
@@ -432,7 +432,7 @@ export function NewTransactionSheet({ onClose, onSaved }: { onClose: () => void;
       const fresh = await fetchBankBalances()
       const money = (n: number) =>
         `${n < 0 ? "-" : ""}₱${Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-      return ` · ${entryImpact.banks.map((b) => `${b.bank} now ${money(fresh[b.bank] ?? 0)}`).join(" · ")}`
+      return ` · ${entryImpact.banks.map((b) => `${bankKeyLabel(b.bank, banks, entryImpact.banks.map((x) => x.bank))} now ${money(fresh[b.bank] ?? 0)}`).join(" · ")}`
     } catch {
       return ""
     }
