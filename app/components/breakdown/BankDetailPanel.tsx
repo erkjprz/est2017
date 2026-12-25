@@ -32,7 +32,7 @@ import { TRANSACTION_TYPE_LABELS as TXN_TYPE_LABELS } from "@/lib/transactionLab
 
 type YearRow = { year: string; amount: number; memberCount: number }
 type QrAccount = { id: string; account_name: string | null; qr_code_url: string }
-type AdminSheet = "actions" | "edit" | "qr" | null
+type AdminSheet = "actions" | "edit" | "qr" | "status" | null
 type ActivityRow = {
   key: string
   transaction_id: string
@@ -91,6 +91,8 @@ export function BankDetailPanel({
   const [accounts, setAccounts] = useState<BankAccountRow[]>(cached?.accounts ?? [])
   const [zoomedQr, setZoomedQr] = useState<QrAccount | null>(null)
   const [adminSheet, setAdminSheet] = useState<AdminSheet>(null)
+  const [savingStatus, setSavingStatus] = useState(false)
+  const [statusError, setStatusError] = useState("")
   const [reviewGroup, setReviewGroup] = useState<PendingBankInterestGroup | null>(null)
   const [activity, setActivity] = useState<ActivityRow[]>(cached?.activity ?? [])
   // Read once per mount -- just-approved ids from this device's Admin queue,
@@ -108,6 +110,55 @@ export function BankDetailPanel({
 
   async function handleDistributed() {
     await Promise.all([loadPending(), load()])
+    onChanged?.()
+  }
+
+  // Closing is only for an emptied account: money left in one that nobody can
+  // pick anymore would be stuck there. Checked against the database at the
+  // moment of closing, not the figures on screen.
+  async function setClosed(close: boolean) {
+    setSavingStatus(true)
+    setStatusError("")
+    const ids = accounts.map((a) => a.id)
+
+    if (close) {
+      const list = ids.join(",")
+      const [balanceResult, pendingResult] = await Promise.all([
+        // Balances are kept under the account name when there is one.
+        supabase
+          .from("v_bank_balances")
+          .select("balance")
+          .in("bank", [bank, ...accounts.map((a) => a.account_name || a.bank_name)]),
+        supabase
+          .from("transactions")
+          .select("transaction_id", { count: "exact", head: true })
+          .eq("status", "pending")
+          .or(`bank_account_id.in.(${list}),to_bank_account_id.in.(${list})`)
+      ])
+      const error = balanceResult.error || pendingResult.error
+      const left = (balanceResult.data ?? []).map((r) => Number(r.balance)).find((b) => Math.abs(b) >= 0.005) ?? 0
+      const problem = error
+        ? error.message
+        : left !== 0
+        ? `This bank still has ₱${fmt(left)}. Record a bank transfer to move it out first.`
+        : pendingResult.count
+        ? "This bank has transactions waiting for approval. Approve or reject them first."
+        : ""
+      if (problem) {
+        setStatusError(problem)
+        setSavingStatus(false)
+        return
+      }
+    }
+
+    const { error } = await supabase.from("bank_accounts").update({ is_active: !close }).in("id", ids)
+    setSavingStatus(false)
+    if (error) {
+      setStatusError(error.message)
+      return
+    }
+    setAdminSheet(null)
+    await load()
     onChanged?.()
   }
 
@@ -145,7 +196,7 @@ export function BankDetailPanel({
     // the admin Edit/QR sheets need the account row even before it has one.
     const qrPromise = supabase
       .from("bank_accounts")
-      .select("id, bank_name, account_name, qr_code_url")
+      .select("id, bank_name, account_name, qr_code_url, is_active")
       .eq("bank_name", bank)
       .order("account_name")
 
@@ -178,13 +229,15 @@ export function BankDetailPanel({
       setQrAccounts(nextQrAccounts)
     }
 
-    if (balanceResult.error || !balanceResult.data) {
+    // No ledger row just means nothing has moved through this bank yet (a
+    // newly added one) -- it still needs its page, to add its QR or close it.
+    if (balanceResult.error || (!balanceResult.data && nextAccounts.length === 0)) {
       setNotFound(true)
       setDataLoading(false)
       return
     }
 
-    const nextBalance = Number(balanceResult.data.balance)
+    const nextBalance = Number(balanceResult.data?.balance ?? 0)
     setBalance(nextBalance)
 
     let nextActivity = activity
@@ -333,6 +386,7 @@ export function BankDetailPanel({
   // Bank detail is keyed by bank name; the admin sheets act on that name's
   // first account, same account the old inline Edit form on the list used.
   const primaryAccount = accounts[0] ?? null
+  const isClosed = accounts.length > 0 && accounts.every((a) => a.is_active === false)
   const accountLabel = accounts.length === 1 ? accounts[0].account_name : null
 
   return (
@@ -348,7 +402,9 @@ export function BankDetailPanel({
         )}
       </div>
       <p className="text-[13px] text-ink-soft mb-6">
-        {accountLabel ?? "Current balance and interest history for this account."}
+        {isClosed
+          ? "Closed. Kept for history, and hidden from new transactions and Scan to Pay."
+          : accountLabel ?? "Current balance and interest history for this account."}
       </p>
 
       <div className="card px-5 pt-4 pb-3.5">
@@ -356,7 +412,7 @@ export function BankDetailPanel({
         <p className="font-mono [font-variant-numeric:tabular-nums] text-3xl font-bold text-ink">₱{fmt(balance)}</p>
       </div>
 
-      {qrAccounts.length > 0 && (
+      {!isClosed && qrAccounts.length > 0 && (
         <button
           onClick={() => setZoomedQr(qrAccounts[0])}
           className="w-full flex items-center justify-between gap-3 card px-5 py-3.5 mt-4 hover:bg-paper transition-colors"
@@ -395,10 +451,47 @@ export function BankDetailPanel({
                 label={primaryAccount.qr_code_url ? "Update scan-to-pay QR" : "Add scan-to-pay QR"}
                 hint={primaryAccount.qr_code_url ? "Replace the QR members pay into" : "No QR code yet"}
                 onClick={() => setAdminSheet("qr")}
+              />
+              <AdminActionRow
+                label={isClosed ? "Reopen bank" : "Close bank"}
+                hint={
+                  isClosed
+                    ? "Use it for new transactions again"
+                    : "Hide it from new transactions. Needs a zero balance"
+                }
+                onClick={() => {
+                  setStatusError("")
+                  setAdminSheet("status")
+                }}
                 last
               />
             </div>
           </div>
+        </Sheet>
+      )}
+
+      {adminSheet === "status" && primaryAccount && (
+        <Sheet
+          title={isClosed ? `Reopen ${bank}` : `Close ${bank}`}
+          onClose={() => setAdminSheet(null)}
+          footer={
+            <div>
+              {statusError && <p className="text-sm text-rust mb-2">{statusError}</p>}
+              <button
+                className="w-full bg-ink text-paper px-4 py-3 rounded-sm text-sm font-medium disabled:opacity-50"
+                onClick={() => setClosed(!isClosed)}
+                disabled={savingStatus}
+              >
+                {savingStatus ? "Saving..." : isClosed ? "Reopen Bank" : "Close Bank"}
+              </button>
+            </div>
+          }
+        >
+          <p className="text-[13px] text-ink-soft">
+            {isClosed
+              ? "It will show again when recording transactions, and on Scan to Pay if it has a QR code."
+              : "It will no longer show when recording transactions or on Scan to Pay. Its history and interest stay, and you can reopen it any time."}
+          </p>
         </Sheet>
       )}
 

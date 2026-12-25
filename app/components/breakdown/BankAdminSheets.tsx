@@ -23,6 +23,7 @@ export type BankAccountRow = {
   bank_name: string
   account_name: string | null
   qr_code_url: string | null
+  is_active?: boolean
 }
 
 const fmt = (n: number) =>

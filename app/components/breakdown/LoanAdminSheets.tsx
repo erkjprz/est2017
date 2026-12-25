@@ -6,6 +6,7 @@
 // in place of the old inline "Manage loan" box and browser confirm()
 // prompts. The writes themselves are unchanged from that box.
 
+import { selectableBanks } from "@/lib/banks"
 import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { Sheet } from "@/app/components/Sheet"
@@ -45,7 +46,7 @@ export type AdminLoan = {
   pendingRepayment: number
 }
 
-export type BankOption = { id: string; bank_name: string; account_name: string | null }
+export type BankOption = { id: string; bank_name: string; account_name: string | null; is_active?: boolean }
 
 const fmt = (n: number) =>
   Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -344,7 +345,7 @@ export function ReleaseLoanSheet({
             <FieldRow icon={<BankIcon />} error={showErrors && !bankChoice ? "Choose the bank you're sending from" : undefined}>
               <select className={rowSelectClass} value={bankChoice} onChange={(e) => setBankChoice(e.target.value)}>
                 <option value="">Select a bank</option>
-                {banks.map((bank) => (
+                {selectableBanks(banks).map((bank) => (
                   <option key={bank.id} value={bank.id}>
                     {bank.account_name || bank.bank_name}
                   </option>

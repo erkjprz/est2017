@@ -1,5 +1,6 @@
 "use client"
 
+import { isClosedBank, selectableBanks } from "@/lib/banks"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabase"
@@ -83,7 +84,7 @@ export default function BorrowerRepayPage() {
 
     async function load() {
       const [{ data: bankList }, { data: borrowerRow }, { data: prefs }] = await Promise.all([
-        supabase.from("bank_accounts").select("id, bank_name, account_name").order("bank_name"),
+        supabase.from("bank_accounts").select("id, bank_name, account_name, is_active").order("bank_name"),
         supabase.from("borrowers").select("borrower_id").eq("member_id", member!.member_id).maybeSingle(),
         supabase
           .from("members")
@@ -97,7 +98,8 @@ export default function BorrowerRepayPage() {
       const saved = prefs?.default_loan_payment_amount != null ? Number(prefs.default_loan_payment_amount) : null
       if (saved != null) setAmount(String(saved))
       setSavedAmount(saved)
-      if (prefs?.default_loan_payment_bank_id) setBankId(prefs.default_loan_payment_bank_id)
+      const defaultBankId = prefs?.default_loan_payment_bank_id
+      if (defaultBankId && !isClosedBank(bankList ?? [], defaultBankId)) setBankId(defaultBankId)
 
       const filter = borrowerRow?.borrower_id
         ? `member_id.eq.${member!.member_id},borrower_id.eq.${borrowerRow.borrower_id}`
@@ -349,7 +351,7 @@ export default function BorrowerRepayPage() {
                       <FieldRow icon={<BankIcon />} error={err("bank", "Choose the bank you sent it to")}>
                         <select className={rowSelectClass} value={bankId} onChange={(e) => setBankId(e.target.value)}>
                           <option value="">Which bank did you send it to?</option>
-                          {banks.map((bank) => (
+                          {selectableBanks(banks).map((bank) => (
                             <option key={bank.id} value={bank.id}>
                               {bank.account_name || bank.bank_name}
                             </option>

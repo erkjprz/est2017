@@ -1939,6 +1939,7 @@ type Bank = {
   tax: number
   distributed: number
   pending_interest: number
+  closed?: boolean
   // The part of pending_interest from years already due (from Jan 1 of the
   // next year) --
   // only this drives the admin "Needs distribution" banner.
@@ -2078,6 +2079,17 @@ function BanksPanel({
       }
     }
 
+    // Closed only if every account behind the card is. One that somehow still
+    // holds money stays in the main list, so the cash is never tucked away.
+    for (const card of Object.values(byBank)) {
+      const accts = (bankAccountsResult.data ?? []).filter((a) => a.bank_name === card.bank)
+      // Balances are kept under the account name when there is one.
+      const holdsMoney = [card.bank, ...accts.map((a) => a.account_name || a.bank_name)].some(
+        (name) => Math.abs(byBank[name]?.balance ?? 0) >= 0.005
+      )
+      card.closed = accts.length > 0 && accts.every((a) => a.is_active === false) && !holdsMoney
+    }
+
     const nextBanks = Object.values(byBank).sort((a, b) => b.balance - a.balance)
     setBanks(nextBanks)
     setLoading(false)
@@ -2112,6 +2124,8 @@ function BanksPanel({
   }
 
   const totalBalance = banks.reduce((sum, b) => sum + b.balance, 0)
+  const openBanks = banks.filter((b) => !b.closed)
+  const closedBanks = banks.filter((b) => b.closed)
   // tax is stored as a negative amount, so adding it nets it out -- subtracting
   // it would add the withheld amount back instead.
   const totalNetInterest = banks.reduce((sum, b) => sum + (b.interest_earned + b.tax), 0)
@@ -2186,14 +2200,14 @@ function BanksPanel({
           <p className="text-[11px] uppercase tracking-wide text-ink-soft font-mono mb-1.5">Total Bank Balance</p>
           <p className="font-mono [font-variant-numeric:tabular-nums] text-3xl font-bold text-ink">₱{fmt(totalBalance)}</p>
           <p className="text-[11px] text-ink-soft mt-1">
-            across {banks.length} account{banks.length === 1 ? "" : "s"}
+            across {openBanks.length} account{openBanks.length === 1 ? "" : "s"}
           </p>
 
           <div className="flex items-baseline justify-between mt-3.5 pt-3 border-t border-hairline">
             <div>
               <p className="text-[10px] uppercase tracking-wide text-ink-soft font-mono">Interest Earned</p>
               <p className="text-[10px] text-ink-soft mt-0.5">
-                across {banks.length} account{banks.length === 1 ? "" : "s"}
+                across {openBanks.length} account{openBanks.length === 1 ? "" : "s"}
               </p>
             </div>
             <p
@@ -2214,10 +2228,21 @@ function BanksPanel({
       )}
 
       <div className="flex flex-col gap-3">
-        {banks.map((b) => (
+        {openBanks.map((b) => (
           <BankCard key={b.bank} bank={b} fmt={fmt} onClick={() => openBank(b.bank)} />
         ))}
       </div>
+
+      {closedBanks.length > 0 && (
+        <section className="mt-8">
+          <h2 className="font-display text-lg font-medium text-ink mb-3">Closed</h2>
+          <div className="flex flex-col gap-3 opacity-70">
+            {closedBanks.map((b) => (
+              <BankCard key={b.bank} bank={b} fmt={fmt} onClick={() => openBank(b.bank)} />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }

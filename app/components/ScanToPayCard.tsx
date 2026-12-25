@@ -43,6 +43,7 @@ export default function ScanToPayCard() {
       .from("bank_accounts")
       .select("id, bank_name, account_name, qr_code_url")
       .not("qr_code_url", "is", null)
+      .eq("is_active", true)
       .order("bank_name")
       .then(({ data }) => {
         if (cancelled) return
