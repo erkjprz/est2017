@@ -61,6 +61,7 @@ function fullDate(transaction: Txn): string {
 // COALESCE(t.bank, account_name, bank_name) for the row's own bank, plus the
 // destination for an Internal Transfer -- so ?bank= lists the same entries
 // that bank's balance is built from.
+type DetailBank = { bank_name?: string | null; account_name?: string | null; holder_name?: string | null } | null | undefined
 type BankRef = { bank_name?: string | null; account_name?: string | null } | null | undefined
 export function ledgerBankKeys(t: { bank?: string | null; from_bank_account?: BankRef; to_bank_account?: BankRef }): string[] {
   const from = t.bank || t.from_bank_account?.account_name || t.from_bank_account?.bank_name || null
@@ -338,8 +339,20 @@ export function TransactionDetailSheet({
       onClick: () => router.push(`/messages?txn=${t.transaction_id}${isAdmin ? `&to=${recipientId}` : ""}`)
     })
 
-  const fromBank = bankAccountLabel(t.from_bank_account) || t.bank || null
-  const toBank = bankAccountLabel(t.to_bank_account) || null
+  // The bank's name, with whose account it is small underneath. Older rows
+  // that only carry the bank as text have no account to name.
+  const bankRow = (account: DetailBank, text: string | null) =>
+    account?.bank_name
+      ? { value: account.bank_name, sub: account.account_name || account.holder_name }
+      : text
+      ? { value: text, sub: null }
+      : null
+  const fromBank = bankRow(t.from_bank_account, t.bank ?? null)
+  const toBank = bankRow(t.to_bank_account, null)
+  // A legacy text that names something else than the linked account wins,
+  // same as everywhere else the row's bank is shown.
+  const ownBank =
+    t.bank && t.bank !== bankAccountLabel(t.from_bank_account) ? { value: t.bank, sub: null } : fromBank
 
   return (
     <Sheet
@@ -378,11 +391,11 @@ export function TransactionDetailSheet({
         <ReviewRow label="Date" value={fullDate(t)} />
         {isTransfer ? (
           <>
-            {fromBank && <ReviewRow label="From" value={fromBank} />}
-            {toBank && <ReviewRow label="To" value={toBank} />}
+            {fromBank && <ReviewRow label="From" {...fromBank} />}
+            {toBank && <ReviewRow label="To" {...toBank} />}
           </>
         ) : (
-          v.bank && <ReviewRow label="Bank" value={v.bank} />
+          v.bank && ownBank && <ReviewRow label="Bank" {...ownBank} />
         )}
         {t.loans?.name && <ReviewRow label="Loan" value={t.loans.name} />}
         {t.investments?.name && <ReviewRow label="Investment" value={t.investments.name} />}

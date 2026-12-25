@@ -132,11 +132,13 @@ export async function fetchTransactionsFields() {
         ),
         from_bank_account:bank_accounts!transactions_bank_account_id_fkey (
           bank_name,
-          account_name
+          account_name,
+          holder_name
         ),
         to_bank_account:bank_accounts!transactions_to_bank_account_id_fkey (
           bank_name,
-          account_name
+          account_name,
+          holder_name
         )
       `
       )
