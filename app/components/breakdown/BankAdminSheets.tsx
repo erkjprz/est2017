@@ -23,6 +23,7 @@ export type BankAccountRow = {
   id: string
   bank_name: string
   account_name: string | null
+  holder_name?: string | null
   qr_code_url: string | null
   is_active?: boolean
 }
@@ -45,7 +46,12 @@ export function BankAccountSheet({
   onSaved: (key: string) => void
 }) {
   const [bankName, setBankName] = useState(account?.bank_name ?? "")
+  // An existing account without an account name can't be given one (its history
+  // is filed under the bank name), so for those this field edits holder_name,
+  // which is only ever displayed.
+  const displayOnly = !!account && !account.account_name
   const [accountName, setAccountName] = useState(account?.account_name ?? "")
+  const [holderName, setHolderName] = useState(account?.holder_name ?? "")
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState("")
 
@@ -112,7 +118,11 @@ export function BankAccountSheet({
     const { error } = account
       ? await supabase
           .from("bank_accounts")
-          .update({ bank_name: trimmedBankName, account_name: trimmedAccountName })
+          .update({
+            bank_name: trimmedBankName,
+            account_name: trimmedAccountName,
+            ...(displayOnly ? { holder_name: holderName.trim() || null } : {})
+          })
           .eq("id", account.id)
       : await supabase.from("bank_accounts").insert({ bank_name: trimmedBankName, account_name: trimmedAccountName })
 
@@ -151,9 +161,14 @@ export function BankAccountSheet({
           <input
             className={inputClass}
             placeholder="e.g. Maya - Juan"
-            value={accountName}
-            onChange={(e) => setAccountName(e.target.value)}
+            value={displayOnly ? holderName : accountName}
+            onChange={(e) => (displayOnly ? setHolderName : setAccountName)(e.target.value)}
           />
+          {displayOnly && (
+            <p className="mt-1.5 text-[12px] text-ink-soft">
+              Shown under the bank name only. Balances and history don&apos;t change.
+            </p>
+          )}
         </div>
         {!account && (
           <p className="text-[12px] text-ink-soft">
