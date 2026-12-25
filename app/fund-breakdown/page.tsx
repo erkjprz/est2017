@@ -1,5 +1,6 @@
 "use client"
 
+import { bankKey } from "@/lib/banks"
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { supabase } from "@/lib/supabase"
@@ -1939,6 +1940,7 @@ type Bank = {
   tax: number
   distributed: number
   pending_interest: number
+  closed?: boolean
   // The part of pending_interest from years already due (from Jan 1 of the
   // next year) --
   // only this drives the admin "Needs distribution" banner.
@@ -1999,7 +2001,7 @@ function BanksPanel({
     // about which bank a transaction belongs to.
     const interestPromise = supabase
       .from("transactions")
-      .select("bank, classification, amount, bank_accounts!transactions_bank_account_id_fkey ( bank_name )")
+      .select("bank, classification, amount, bank_accounts!transactions_bank_account_id_fkey ( bank_name, account_name )")
       .eq("status", "approved")
       .in("classification", ["Bank Interest", "Tax"])
     const distributedPromise = supabase.from("bank_interest_allocations").select("bank, amount")
@@ -2032,7 +2034,7 @@ function BanksPanel({
 
     const byBank: Record<string, Bank> = {}
     for (const acct of bankAccountsResult.data ?? []) {
-      byBank[acct.bank_name] = { bank: acct.bank_name, balance: 0, interest_earned: 0, tax: 0, distributed: 0, pending_interest: 0 }
+      byBank[bankKey(acct)] = { bank: bankKey(acct), balance: 0, interest_earned: 0, tax: 0, distributed: 0, pending_interest: 0 }
     }
 
     if (!balancesResult.error) {
@@ -2046,7 +2048,7 @@ function BanksPanel({
 
     if (!interestResult.error) {
       for (const row of interestResult.data ?? []) {
-        const bankName = row.bank || (row as any).bank_accounts?.bank_name
+        const bankName = row.bank || ((row as any).bank_accounts && bankKey((row as any).bank_accounts))
         // Shouldn't happen -- every transaction here should resolve to a
         // real bank one way or the other -- but skip rather than pool
         // unattributed interest/tax into a bogus "unknown bank" card.
@@ -2076,6 +2078,13 @@ function BanksPanel({
       if (isBankInterestDistributionDue(group.year)) {
         byBank[group.bank].due_interest = (byBank[group.bank].due_interest ?? 0) + group.totalAmount
       }
+    }
+
+    // Closed only if every account behind the card is. One that somehow still
+    // holds money stays in the main list, so the cash is never tucked away.
+    for (const card of Object.values(byBank)) {
+      const accts = (bankAccountsResult.data ?? []).filter((a) => bankKey(a) === card.bank)
+      card.closed = accts.length > 0 && accts.every((a) => a.is_active === false) && Math.abs(card.balance) < 0.005
     }
 
     const nextBanks = Object.values(byBank).sort((a, b) => b.balance - a.balance)
@@ -2112,6 +2121,8 @@ function BanksPanel({
   }
 
   const totalBalance = banks.reduce((sum, b) => sum + b.balance, 0)
+  const openBanks = banks.filter((b) => !b.closed)
+  const closedBanks = banks.filter((b) => b.closed)
   // tax is stored as a negative amount, so adding it nets it out -- subtracting
   // it would add the withheld amount back instead.
   const totalNetInterest = banks.reduce((sum, b) => sum + (b.interest_earned + b.tax), 0)
@@ -2186,14 +2197,14 @@ function BanksPanel({
           <p className="text-[11px] uppercase tracking-wide text-ink-soft font-mono mb-1.5">Total Bank Balance</p>
           <p className="font-mono [font-variant-numeric:tabular-nums] text-3xl font-bold text-ink">₱{fmt(totalBalance)}</p>
           <p className="text-[11px] text-ink-soft mt-1">
-            across {banks.length} account{banks.length === 1 ? "" : "s"}
+            across {openBanks.length} account{openBanks.length === 1 ? "" : "s"}
           </p>
 
           <div className="flex items-baseline justify-between mt-3.5 pt-3 border-t border-hairline">
             <div>
               <p className="text-[10px] uppercase tracking-wide text-ink-soft font-mono">Interest Earned</p>
               <p className="text-[10px] text-ink-soft mt-0.5">
-                across {banks.length} account{banks.length === 1 ? "" : "s"}
+                across {openBanks.length} account{openBanks.length === 1 ? "" : "s"}
               </p>
             </div>
             <p
@@ -2214,10 +2225,21 @@ function BanksPanel({
       )}
 
       <div className="flex flex-col gap-3">
-        {banks.map((b) => (
+        {openBanks.map((b) => (
           <BankCard key={b.bank} bank={b} fmt={fmt} onClick={() => openBank(b.bank)} />
         ))}
       </div>
+
+      {closedBanks.length > 0 && (
+        <section className="mt-8">
+          <h2 className="font-display text-lg font-medium text-ink mb-3">Closed</h2>
+          <div className="flex flex-col gap-3 opacity-70">
+            {closedBanks.map((b) => (
+              <BankCard key={b.bank} bank={b} fmt={fmt} onClick={() => openBank(b.bank)} />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }

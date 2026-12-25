@@ -8,6 +8,7 @@
 // re-triggers this panel's own data fetch or loading skeleton, so there's
 // nothing for the remembered scroll position to race against.
 
+import { bankKey } from "@/lib/banks"
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabase"
@@ -32,7 +33,7 @@ import { TRANSACTION_TYPE_LABELS as TXN_TYPE_LABELS } from "@/lib/transactionLab
 
 type YearRow = { year: string; amount: number; memberCount: number }
 type QrAccount = { id: string; account_name: string | null; qr_code_url: string }
-type AdminSheet = "actions" | "edit" | "qr" | null
+type AdminSheet = "actions" | "edit" | "qr" | "status" | null
 type ActivityRow = {
   key: string
   transaction_id: string
@@ -91,6 +92,8 @@ export function BankDetailPanel({
   const [accounts, setAccounts] = useState<BankAccountRow[]>(cached?.accounts ?? [])
   const [zoomedQr, setZoomedQr] = useState<QrAccount | null>(null)
   const [adminSheet, setAdminSheet] = useState<AdminSheet>(null)
+  const [savingStatus, setSavingStatus] = useState(false)
+  const [statusError, setStatusError] = useState("")
   const [reviewGroup, setReviewGroup] = useState<PendingBankInterestGroup | null>(null)
   const [activity, setActivity] = useState<ActivityRow[]>(cached?.activity ?? [])
   // Read once per mount -- just-approved ids from this device's Admin queue,
@@ -108,6 +111,51 @@ export function BankDetailPanel({
 
   async function handleDistributed() {
     await Promise.all([loadPending(), load()])
+    onChanged?.()
+  }
+
+  // Closing is only for an emptied account: money left in one that nobody can
+  // pick anymore would be stuck there. Checked against the database at the
+  // moment of closing, not the figures on screen.
+  async function setClosed(close: boolean) {
+    setSavingStatus(true)
+    setStatusError("")
+    const ids = accounts.map((a) => a.id)
+
+    if (close) {
+      const list = ids.join(",")
+      const [balanceResult, pendingResult] = await Promise.all([
+        supabase.from("v_bank_balances").select("balance").eq("bank", bank).maybeSingle(),
+        supabase
+          .from("transactions")
+          .select("transaction_id", { count: "exact", head: true })
+          .eq("status", "pending")
+          .or(`bank_account_id.in.(${list}),to_bank_account_id.in.(${list})`)
+      ])
+      const error = balanceResult.error || pendingResult.error
+      const left = Number(balanceResult.data?.balance ?? 0)
+      const problem = error
+        ? error.message
+        : Math.abs(left) >= 0.005
+        ? `This bank still has ₱${fmt(left)}. Record a bank transfer to move it out first.`
+        : pendingResult.count
+        ? "This bank has transactions waiting for approval. Approve or reject them first."
+        : ""
+      if (problem) {
+        setStatusError(problem)
+        setSavingStatus(false)
+        return
+      }
+    }
+
+    const { error } = await supabase.from("bank_accounts").update({ is_active: !close }).in("id", ids)
+    setSavingStatus(false)
+    if (error) {
+      setStatusError(error.message)
+      return
+    }
+    setAdminSheet(null)
+    await load()
     onChanged?.()
   }
 
@@ -129,7 +177,7 @@ export function BankDetailPanel({
     const interestPromise = supabase
       .from("transactions")
       .select(
-        "classification, amount, bank, interest_distributed, bank_accounts!transactions_bank_account_id_fkey ( bank_name )"
+        "classification, amount, bank, interest_distributed, bank_accounts!transactions_bank_account_id_fkey ( bank_name, account_name )"
       )
       .eq("status", "approved")
       .in("classification", ["Bank Interest", "Tax"])
@@ -141,12 +189,11 @@ export function BankDetailPanel({
       .select("allocation_date, amount, member_id")
       .eq("bank", bank)
 
-    // Every account under this bank name (not just the ones with a QR) --
+    // Every account filed under this name (not just the ones with a QR) --
     // the admin Edit/QR sheets need the account row even before it has one.
     const qrPromise = supabase
       .from("bank_accounts")
-      .select("id, bank_name, account_name, qr_code_url")
-      .eq("bank_name", bank)
+      .select("id, bank_name, account_name, qr_code_url, is_active")
       .order("account_name")
 
     // The latest entries that moved this bank's balance, newest first, in
@@ -169,7 +216,9 @@ export function BankDetailPanel({
       activityPromise
     ])
 
-    const nextAccounts = !qrResult.error ? ((qrResult.data as BankAccountRow[]) ?? []) : accounts
+    const nextAccounts = !qrResult.error
+      ? ((qrResult.data as BankAccountRow[]) ?? []).filter((a) => bankKey(a) === bank)
+      : accounts
     const nextQrAccounts = !qrResult.error
       ? nextAccounts.filter((a): a is QrAccount & BankAccountRow => !!a.qr_code_url)
       : qrAccounts
@@ -178,13 +227,15 @@ export function BankDetailPanel({
       setQrAccounts(nextQrAccounts)
     }
 
-    if (balanceResult.error || !balanceResult.data) {
+    // No ledger row just means nothing has moved through this bank yet (a
+    // newly added one) -- it still needs its page, to add its QR or close it.
+    if (balanceResult.error || (!balanceResult.data && nextAccounts.length === 0)) {
       setNotFound(true)
       setDataLoading(false)
       return
     }
 
-    const nextBalance = Number(balanceResult.data.balance)
+    const nextBalance = Number(balanceResult.data?.balance ?? 0)
     setBalance(nextBalance)
 
     let nextActivity = activity
@@ -229,7 +280,7 @@ export function BankDetailPanel({
       let earned = 0
       let taxTotal = 0
       for (const row of interestResult.data ?? []) {
-        const bankName = row.bank || (row as any).bank_accounts?.bank_name
+        const bankName = row.bank || ((row as any).bank_accounts && bankKey((row as any).bank_accounts))
         if (bankName !== bank) continue
         if (row.classification === "Bank Interest") earned += Number(row.amount)
         if (row.classification === "Tax") taxTotal += Number(row.amount)
@@ -333,7 +384,8 @@ export function BankDetailPanel({
   // Bank detail is keyed by bank name; the admin sheets act on that name's
   // first account, same account the old inline Edit form on the list used.
   const primaryAccount = accounts[0] ?? null
-  const accountLabel = accounts.length === 1 ? accounts[0].account_name : null
+  const isClosed = accounts.length > 0 && accounts.every((a) => a.is_active === false)
+  const accountLabel = accounts.length === 1 && accounts[0].account_name ? `${accounts[0].bank_name} account` : null
 
   return (
     <div>
@@ -348,7 +400,9 @@ export function BankDetailPanel({
         )}
       </div>
       <p className="text-[13px] text-ink-soft mb-6">
-        {accountLabel ?? "Current balance and interest history for this account."}
+        {isClosed
+          ? "Closed. Kept for history, and hidden from new transactions and Scan to Pay."
+          : accountLabel ?? "Current balance and interest history for this account."}
       </p>
 
       <div className="card px-5 pt-4 pb-3.5">
@@ -356,7 +410,7 @@ export function BankDetailPanel({
         <p className="font-mono [font-variant-numeric:tabular-nums] text-3xl font-bold text-ink">₱{fmt(balance)}</p>
       </div>
 
-      {qrAccounts.length > 0 && (
+      {!isClosed && qrAccounts.length > 0 && (
         <button
           onClick={() => setZoomedQr(qrAccounts[0])}
           className="w-full flex items-center justify-between gap-3 card px-5 py-3.5 mt-4 hover:bg-paper transition-colors"
@@ -395,6 +449,18 @@ export function BankDetailPanel({
                 label={primaryAccount.qr_code_url ? "Update scan-to-pay QR" : "Add scan-to-pay QR"}
                 hint={primaryAccount.qr_code_url ? "Replace the QR members pay into" : "No QR code yet"}
                 onClick={() => setAdminSheet("qr")}
+              />
+              <AdminActionRow
+                label={isClosed ? "Reopen bank" : "Close bank"}
+                hint={
+                  isClosed
+                    ? "Use it for new transactions again"
+                    : "Hide it from new transactions. Needs a zero balance"
+                }
+                onClick={() => {
+                  setStatusError("")
+                  setAdminSheet("status")
+                }}
                 last
               />
             </div>
@@ -402,13 +468,38 @@ export function BankDetailPanel({
         </Sheet>
       )}
 
+      {adminSheet === "status" && primaryAccount && (
+        <Sheet
+          title={isClosed ? `Reopen ${bank}` : `Close ${bank}`}
+          onClose={() => setAdminSheet(null)}
+          footer={
+            <div>
+              {statusError && <p className="text-sm text-rust mb-2">{statusError}</p>}
+              <button
+                className="w-full bg-ink text-paper px-4 py-3 rounded-sm text-sm font-medium disabled:opacity-50"
+                onClick={() => setClosed(!isClosed)}
+                disabled={savingStatus}
+              >
+                {savingStatus ? "Saving..." : isClosed ? "Reopen Bank" : "Close Bank"}
+              </button>
+            </div>
+          }
+        >
+          <p className="text-[13px] text-ink-soft">
+            {isClosed
+              ? "It will show again when recording transactions, and on Scan to Pay if it has a QR code."
+              : "It will no longer show when recording transactions or on Scan to Pay. Its history and interest stay, and you can reopen it any time."}
+          </p>
+        </Sheet>
+      )}
+
       {adminSheet === "edit" && primaryAccount && (
         <BankAccountSheet
           account={primaryAccount}
           onClose={() => setAdminSheet(null)}
-          onSaved={(bankName) => {
+          onSaved={(key) => {
             onChanged?.()
-            if (bankName !== bank) onRenamed?.(bankName)
+            if (key !== bank) onRenamed?.(key)
             else load()
           }}
         />

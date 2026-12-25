@@ -6,6 +6,7 @@
 // each one in its own sheet instead of inline forms that shoved the page
 // around. The writes themselves are unchanged from the old inline forms.
 
+import { bankKey } from "@/lib/banks"
 import { useEffect, useRef, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { Sheet } from "@/app/components/Sheet"
@@ -23,6 +24,7 @@ export type BankAccountRow = {
   bank_name: string
   account_name: string | null
   qr_code_url: string | null
+  is_active?: boolean
 }
 
 const fmt = (n: number) =>
@@ -40,7 +42,7 @@ export function BankAccountSheet({
 }: {
   account: BankAccountRow | null
   onClose: () => void
-  onSaved: (bankName: string) => void
+  onSaved: (key: string) => void
 }) {
   const [bankName, setBankName] = useState(account?.bank_name ?? "")
   const [accountName, setAccountName] = useState(account?.account_name ?? "")
@@ -52,17 +54,22 @@ export function BankAccountSheet({
       setMessage("Enter a bank name.")
       return
     }
+    // Only for new ones -- older accounts without a name have history filed
+    // under the bank name, so they can't be given one.
+    if (!account && !accountName.trim()) {
+      setMessage("Enter an account name.")
+      return
+    }
 
     setSaving(true)
     setMessage("")
 
-    // v_cash_ledger/v_bank_balances group by this resolved (bank_name,
-    // account_name) pair, not by id -- two accounts that resolve to the
-    // same pair would silently merge their balances together with no
-    // error. Checked here for a friendly message; the DB's own unique
-    // index is the real backstop.
+    // Balances, interest and distributions are all filed under bankKey, not
+    // the id -- two accounts with the same key would silently merge. Checked
+    // here for a friendly message.
     const trimmedBankName = bankName.trim()
     const trimmedAccountName = accountName.trim() || null
+    const key = bankKey({ bank_name: trimmedBankName, account_name: trimmedAccountName })
 
     const { data: existing, error: existingError } = await supabase
       .from("bank_accounts")
@@ -72,16 +79,34 @@ export function BankAccountSheet({
       setMessage(existingError.message)
       return
     }
-    const isDuplicate = (existing ?? []).some(
-      (acct) =>
-        acct.id !== account?.id &&
-        acct.bank_name === trimmedBankName &&
-        (acct.account_name?.trim() || null) === trimmedAccountName
-    )
-    if (isDuplicate) {
+    if ((existing ?? []).some((acct) => acct.id !== account?.id && bankKey(acct) === key)) {
       setSaving(false)
-      setMessage("An account with this bank name and account name already exists.")
+      setMessage(
+        trimmedAccountName
+          ? "Another bank already goes by this account name."
+          : "Another bank already goes by this name. Add an account name to tell them apart."
+      )
       return
+    }
+
+    // Past distributions and older entries are filed under the name as text,
+    // so changing it would leave them behind under the old one.
+    if (account && bankKey(account) !== key) {
+      const oldKey = bankKey(account)
+      const [distributed, legacy] = await Promise.all([
+        supabase.from("bank_interest_allocations").select("*", { count: "exact", head: true }).eq("bank", oldKey),
+        supabase.from("transactions").select("transaction_id", { count: "exact", head: true }).eq("bank", oldKey)
+      ])
+      const historyError = distributed.error || legacy.error
+      if (historyError || distributed.count || legacy.count) {
+        setSaving(false)
+        setMessage(
+          historyError
+            ? historyError.message
+            : `"${oldKey}" has history filed under its name, so it can't be renamed. Add a new bank instead.`
+        )
+        return
+      }
     }
 
     const { error } = account
@@ -97,7 +122,7 @@ export function BankAccountSheet({
       return
     }
 
-    onSaved(trimmedBankName)
+    onSaved(key)
     onClose()
   }
 
@@ -125,7 +150,7 @@ export function BankAccountSheet({
           <label className={labelClass}>Account name</label>
           <input
             className={inputClass}
-            placeholder="e.g. Est. 2017 Fund Savings"
+            placeholder="e.g. Maya - Juan"
             value={accountName}
             onChange={(e) => setAccountName(e.target.value)}
           />

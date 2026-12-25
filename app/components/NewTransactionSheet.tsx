@@ -1,5 +1,6 @@
 "use client"
 
+import { isClosedBank, selectableBanks } from "@/lib/banks"
 import { useEffect, useRef, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/app/auth-context"
@@ -292,6 +293,10 @@ export function NewTransactionSheet({ onClose, onSaved }: { onClose: () => void;
     // instance's lifetime, so it's deliberately left out of the deps list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [member])
+
+  // A saved default can point at a bank that has since been closed. It isn't
+  // in the dropdown, so it mustn't stay selected behind it either.
+  if (isClosedBank(banks, bankId)) setBankId("")
 
   const effectiveMemberId = isAdmin && onBehalfOfId ? onBehalfOfId : memberId
 
@@ -958,7 +963,7 @@ export function NewTransactionSheet({ onClose, onSaved }: { onClose: () => void;
         }}
       >
         <option value="">To which bank</option>
-        {banks.map((bank) => (
+        {selectableBanks(banks).map((bank) => (
           <option key={bank.id} value={bank.id}>
             {bank.account_name || bank.bank_name}
           </option>
@@ -1083,7 +1088,7 @@ export function NewTransactionSheet({ onClose, onSaved }: { onClose: () => void;
                           }}
                         >
                           <option value="">{isBankTransfer ? "From which bank" : "Select a bank"}</option>
-                          {banks.map((bank) => (
+                          {selectableBanks(banks).map((bank) => (
                             <option key={bank.id} value={bank.id}>
                               {bank.account_name || bank.bank_name}
                             </option>

@@ -4,6 +4,7 @@
 // the second level of the Banks drill-down, rendered in place so the
 // Breakdown header and tab row stay visible.
 
+import { bankKey } from "@/lib/banks"
 import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/app/auth-context"
@@ -77,7 +78,7 @@ export function BankYearDetailPanel({
       const txnPromise = supabase
         .from("transactions")
         .select(
-          "classification, amount, bank, txn_date, created_at, bank_accounts!transactions_bank_account_id_fkey ( bank_name )"
+          "classification, amount, bank, txn_date, created_at, bank_accounts!transactions_bank_account_id_fkey ( bank_name, account_name )"
         )
         .eq("status", "approved")
         .in("classification", ["Bank Interest", "Tax"])
@@ -109,7 +110,7 @@ export function BankYearDetailPanel({
         let earned = 0
         let taxTotal = 0
         for (const row of txnData ?? []) {
-          const bankName = row.bank || (row as any).bank_accounts?.bank_name
+          const bankName = row.bank || ((row as any).bank_accounts && bankKey((row as any).bank_accounts))
           if (bankName !== bank) continue
           const rowYear = String(new Date(row.txn_date ?? row.created_at ?? Date.now()).getFullYear())
           if (rowYear !== year) continue
