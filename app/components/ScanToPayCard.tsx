@@ -99,15 +99,18 @@ export default function ScanToPayCard() {
                 <button
                   key={bank.id}
                   onClick={() => setZoomedBank(bank)}
-                  className="flex-1 flex flex-col items-center gap-1.5 bg-paper border border-hairline rounded-md py-3 hover:bg-paper-2 transition-colors"
+                  className="flex-1 flex flex-col items-center gap-1.5 bg-paper border border-hairline rounded-md pt-3 pb-2 hover:bg-paper-2 transition-colors"
                 >
                   <img
                     src={getBankQrPublicUrl(bank.qr_code_url!)}
                     alt={`${bank.bank_name} QR code`}
                     className="w-20 h-20 object-contain rounded-sm"
                   />
-                  <span className="text-[12px] font-semibold text-ink">{bank.bank_name}</span>
-                  {bank.account_name && <span className="text-[11px] text-ink-soft">{bank.account_name}</span>}
+                  {/* One block, so the card's gap doesn't split the two names. */}
+                  <span className="flex flex-col items-center leading-tight">
+                    <span className="text-[12px] font-semibold text-ink">{bank.bank_name}</span>
+                    {bank.account_name && <span className="text-[11px] text-ink-soft">{bank.account_name}</span>}
+                  </span>
                 </button>
               ))}
             </div>
