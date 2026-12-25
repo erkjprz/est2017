@@ -54,6 +54,12 @@ export function BankAccountSheet({
       setMessage("Enter a bank name.")
       return
     }
+    // Only for new ones -- older accounts without a name have history filed
+    // under the bank name, so they can't be given one.
+    if (!account && !accountName.trim()) {
+      setMessage("Enter an account name.")
+      return
+    }
 
     setSaving(true)
     setMessage("")
@@ -144,7 +150,7 @@ export function BankAccountSheet({
           <label className={labelClass}>Account name</label>
           <input
             className={inputClass}
-            placeholder="e.g. Est. 2017 Fund Savings"
+            placeholder="e.g. Maya - Juan"
             value={accountName}
             onChange={(e) => setAccountName(e.target.value)}
           />
