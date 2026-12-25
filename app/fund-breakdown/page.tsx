@@ -2093,7 +2093,7 @@ function BanksPanel({
     for (const acct of bankAccountsResult.data ?? []) {
       const card = byBank[bankKey(acct)]
       card.name = acct.bank_name
-      card.accountName = acct.account_name
+      card.accountName = acct.account_name || acct.holder_name
     }
 
     const nextBanks = Object.values(byBank).sort((a, b) => b.balance - a.balance)

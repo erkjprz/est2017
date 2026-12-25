@@ -193,7 +193,7 @@ export function BankDetailPanel({
     // the admin Edit/QR sheets need the account row even before it has one.
     const qrPromise = supabase
       .from("bank_accounts")
-      .select("id, bank_name, account_name, qr_code_url, is_active")
+      .select("id, bank_name, account_name, holder_name, qr_code_url, is_active")
       .order("account_name")
 
     // The latest entries that moved this bank's balance, newest first, in
@@ -363,7 +363,7 @@ export function BankDetailPanel({
   // `bank` is the key everything is filed under (the account name when there is
   // one); on screen the bank's name leads, with the account name under it.
   const bankName = accounts[0]?.bank_name ?? bank
-  const accountName = accounts[0]?.account_name ?? null
+  const accountName = accounts[0]?.account_name || accounts[0]?.holder_name || null
 
   if (selectedYear) {
     return (

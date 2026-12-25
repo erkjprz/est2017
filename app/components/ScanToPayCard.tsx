@@ -10,6 +10,7 @@ type Bank = {
   id: string
   bank_name: string
   account_name: string | null
+  holder_name?: string | null
   qr_code_url: string | null
 }
 
@@ -41,7 +42,7 @@ export default function ScanToPayCard() {
 
     supabase
       .from("bank_accounts")
-      .select("id, bank_name, account_name, qr_code_url")
+      .select("id, bank_name, account_name, holder_name, qr_code_url")
       .not("qr_code_url", "is", null)
       .eq("is_active", true)
       .order("bank_name")
@@ -109,7 +110,9 @@ export default function ScanToPayCard() {
                   {/* One block, so the card's gap doesn't split the two names. */}
                   <span className="flex flex-col items-center leading-tight">
                     <span className="text-[12px] font-semibold text-ink">{bank.bank_name}</span>
-                    {bank.account_name && <span className="text-[11px] text-ink-soft">{bank.account_name}</span>}
+                    {(bank.account_name || bank.holder_name) && (
+                      <span className="text-[11px] text-ink-soft">{bank.account_name || bank.holder_name}</span>
+                    )}
                   </span>
                 </button>
               ))}
