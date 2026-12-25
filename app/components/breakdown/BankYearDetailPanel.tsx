@@ -29,10 +29,14 @@ type BankYearDetailSnapshot = {
 
 export function BankYearDetailPanel({
   bank,
+  bankName,
+  accountName,
   year,
   onBack
 }: {
   bank: string
+  bankName: string
+  accountName: string | null
   year: string
   onBack: () => void
 }) {
@@ -163,10 +167,11 @@ export function BankYearDetailPanel({
   return (
     <div>
       <button onClick={onBack} className="text-[13px] text-ink-soft mb-4 hover:text-ink transition-colors">
-        ← {bank}
+        ← {bankName}
       </button>
 
-      <div className="text-[11px] tracking-[0.18em] uppercase text-gold font-mono mb-2">{bank}</div>
+      <div className="text-[11px] tracking-[0.18em] uppercase text-gold font-mono mb-2">{bankName}</div>
+      {accountName && <p className="text-[13px] text-ink-soft mb-2">{accountName}</p>}
       <h1 className="font-display text-3xl sm:text-4xl font-semibold text-ink mb-1">{year} Interest</h1>
       {distributionDate && (
         <p className="text-[13px] text-ink-soft mb-6">

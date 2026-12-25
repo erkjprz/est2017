@@ -106,7 +106,8 @@ export default function ScanToPayCard() {
                     alt={`${bank.bank_name} QR code`}
                     className="w-20 h-20 object-contain rounded-sm"
                   />
-                  <span className="text-[12px] font-semibold text-ink">{bank.account_name || bank.bank_name}</span>
+                  <span className="text-[12px] font-semibold text-ink">{bank.bank_name}</span>
+                  {bank.account_name && <span className="text-[11px] text-ink-soft">{bank.account_name}</span>}
                 </button>
               ))}
             </div>

@@ -1934,7 +1934,10 @@ function LoanCard({
 /* ============================== Banks ============================== */
 
 type Bank = {
+  // The key it's filed under; name and accountName are what's shown.
   bank: string
+  name?: string
+  accountName?: string | null
   balance: number
   interest_earned: number
   tax: number
@@ -2087,6 +2090,12 @@ function BanksPanel({
       card.closed = accts.length > 0 && accts.every((a) => a.is_active === false) && Math.abs(card.balance) < 0.005
     }
 
+    for (const acct of bankAccountsResult.data ?? []) {
+      const card = byBank[bankKey(acct)]
+      card.name = acct.bank_name
+      card.accountName = acct.account_name
+    }
+
     const nextBanks = Object.values(byBank).sort((a, b) => b.balance - a.balance)
     setBanks(nextBanks)
     setLoading(false)
@@ -2178,7 +2187,10 @@ function BanksPanel({
                   onClick={() => openBank(b.bank)}
                   className="w-full py-2.5 flex items-center justify-between gap-3 text-left border-t border-dashed border-hairline"
                 >
-                  <span className="text-sm text-ink font-medium truncate">{b.bank}</span>
+                  <span className="min-w-0">
+                    <span className="block text-sm text-ink font-medium truncate">{b.name ?? b.bank}</span>
+                    {b.accountName && <span className="block text-[11px] text-ink-soft truncate">{b.accountName}</span>}
+                  </span>
                   <span className="flex items-center gap-2 shrink-0">
                     <span className="font-mono [font-variant-numeric:tabular-nums] text-sm font-semibold text-gold">
                       ₱{fmt(b.due_interest ?? 0)}
@@ -2278,7 +2290,8 @@ function BankCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-display text-[17px] font-semibold text-ink truncate">{bank.bank}</p>
+          <p className="font-display text-[17px] font-semibold text-ink truncate">{bank.name ?? bank.bank}</p>
+          {bank.accountName && <p className="text-[12px] text-ink-soft truncate">{bank.accountName}</p>}
           <p className="font-mono [font-variant-numeric:tabular-nums] text-2xl font-bold text-ink mt-0.5">
             ₱{fmt(bank.balance)}
           </p>
