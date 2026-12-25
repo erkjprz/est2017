@@ -1,6 +1,6 @@
 "use client"
 
-import { bankKey } from "@/lib/banks"
+import { bankKey, toCentavos } from "@/lib/banks"
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { supabase } from "@/lib/supabase"
@@ -2043,7 +2043,7 @@ function BanksPanel({
     if (!balancesResult.error) {
       for (const row of balancesResult.data ?? []) {
         if (!byBank[row.bank]) byBank[row.bank] = { bank: row.bank, balance: 0, interest_earned: 0, tax: 0, distributed: 0, pending_interest: 0 }
-        byBank[row.bank].balance = Number(row.balance)
+        byBank[row.bank].balance = toCentavos(row.balance)
       }
     } else {
       setLoadError(balancesResult.error.message)
@@ -2129,7 +2129,7 @@ function BanksPanel({
     )
   }
 
-  const totalBalance = banks.reduce((sum, b) => sum + b.balance, 0)
+  const totalBalance = toCentavos(banks.reduce((sum, b) => sum + b.balance, 0))
   const openBanks = banks.filter((b) => !b.closed)
   const closedBanks = banks.filter((b) => b.closed)
   // tax is stored as a negative amount, so adding it nets it out -- subtracting

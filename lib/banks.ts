@@ -42,3 +42,9 @@ export function bankKeyLabel(
   const listed = accounts.filter((a) => a.is_active !== false || alongside.includes(bankKey(a)))
   return bankOptionLabel(account, listed)
 }
+
+// A balance to the centavo. Summed ledger amounts can leave a sliver either
+// side of zero, which would otherwise print as "-0.00".
+export function toCentavos(amount: number | string): number {
+  return Math.round(Number(amount) * 100) / 100 || 0
+}

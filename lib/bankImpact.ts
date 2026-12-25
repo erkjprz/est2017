@@ -1,3 +1,4 @@
+import { toCentavos } from "@/lib/banks"
 import { supabase } from "@/lib/supabase"
 import { readCache, writeCache } from "@/lib/cache"
 
@@ -50,7 +51,7 @@ export function groupImpacts(impacts: TxnImpact[]): { banks: BankDelta[]; unaffe
 export async function fetchBankBalances(): Promise<Record<string, number>> {
   const { data, error } = await supabase.from("v_bank_balances").select("bank, balance")
   if (error) throw new Error(error.message)
-  return Object.fromEntries((data ?? []).map((r) => [r.bank as string, Number(r.balance)]))
+  return Object.fromEntries((data ?? []).map((r) => [r.bank as string, toCentavos(r.balance)]))
 }
 
 // Ids approved on this device in the last little while, so a bank's Recent
